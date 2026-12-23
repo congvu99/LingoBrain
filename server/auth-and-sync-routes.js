@@ -1,6 +1,7 @@
 /* API tài khoản + đồng bộ: POST /api/register · /api/login · /api/logout, PUT /api/sync;
    bộ từ công khai: GET /api/words · /api/audio-index (server/deck-routes.js);
-   hội thoại nhập vai: GET/POST /api/dialogue (server/dialogue-routes.js).
+   hội thoại nhập vai: GET/POST /api/dialogue (server/dialogue-routes.js);
+   game PC: POST /api/game/events, GET /api/game/snapshot · /api/game/weak-words (server/game-event-routes.js).
    Mọi phản hồi là JSON. Gộp dữ liệu dùng chung js/sync-merge.js với client. */
 const path = require('path');
 const { mergeSync, sanitizePayload } = require(path.join(__dirname, '..', 'js', 'sync-merge.js'));
@@ -9,6 +10,7 @@ const { clientIp, isJsonRequest, createRateLimiter, createSemaphore, readJsonBod
 const { securityHeaders } = require('./static-file-server.js');
 const { withTransaction, isDbUnavailable } = require('./database.js');
 const { createDeckRoutes } = require('./deck-routes.js');
+const { createGameEventRoutes } = require('./game-event-routes.js');
 
 const AUTH_BODY_MAX = 10 * 1024, SYNC_BODY_MAX = 10 * 1024 * 1024;
 const STORED_MAX = 8 * 1024 * 1024;   // dữ liệu một tài khoản sau gộp
@@ -27,7 +29,8 @@ function createApi({ pool, isReady, trustHops, log, tts, dialogue }) {
   const ttsLimiters = tts ? tts.limiters : [];
   // dialogue tuỳ chọn như tts: thiếu → GET {enabled:false}, POST 501
   const dialogueLimiters = dialogue ? dialogue.limiters : [];
-  setInterval(() => { const n = Date.now(); [apiIp, perIp, registers, loginFails, syncs, ...ttsLimiters, ...dialogueLimiters].forEach(l => l.sweep(n)); }, 60000).unref();
+  const game = createGameEventRoutes({ pool, log });
+  setInterval(() => { const n = Date.now(); [apiIp, perIp, registers, loginFails, syncs, ...ttsLimiters, ...dialogueLimiters, ...game.limiters].forEach(l => l.sweep(n)); }, 60000).unref();
 
   async function issueSession(db, userId) {
     const token = cred.newToken();
@@ -120,8 +123,12 @@ function createApi({ pool, isReady, trustHops, log, tts, dialogue }) {
   }
   const ROUTES = { 'POST /api/register': register, 'POST /api/login': login, 'POST /api/logout': logout, 'PUT /api/sync': sync,
     'GET /api/words': deck.words, 'GET /api/audio-index': deck.audioIndex, 'GET /api/tts': ttsGet,
-    'GET /api/dialogue': dialogueGet, 'POST /api/dialogue': dialoguePost };
-  const PATHS = ['/api/register', '/api/login', '/api/logout', '/api/sync', '/api/words', '/api/audio-index', '/api/tts', '/api/dialogue'];
+    'GET /api/dialogue': dialogueGet, 'POST /api/dialogue': dialoguePost,
+    'POST /api/game/events': async req => game.events(req, (await authUser(req)).userId),
+    'GET /api/game/snapshot': async req => game.snapshot((await authUser(req)).userId),
+    'GET /api/game/weak-words': async req => game.weakWords(req, (await authUser(req)).userId) };
+  const PATHS = ['/api/register', '/api/login', '/api/logout', '/api/sync', '/api/words', '/api/audio-index', '/api/tts', '/api/dialogue',
+    '/api/game/events', '/api/game/snapshot', '/api/game/weak-words'];
 
   async function handleApi(req, res, https) {
     // body chuỗi/Buffer = sẵn dựng (bộ từ / MP3 TTS); extra ghi đè header mặc định (ETag, Cache-Control, Content-Type)

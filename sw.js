@@ -1,6 +1,6 @@
 /* Service worker: cache-first cho toàn bộ file tĩnh. Đổi CACHE mỗi lần deploy để người dùng nhận bản mới.
    MP3 trong audio/ nằm ở cache riêng AUDIO_CACHE, cache dần khi phát, không xoá khi lên version. */
-const CACHE = 'lingobrain-v2.26.1';
+const CACHE = 'lingobrain-v2.27.0';
 const AUDIO_CACHE = 'lingobrain-audio';
 const ASSETS = [
   './',
@@ -32,6 +32,7 @@ const ASSETS = [
   './js/word-import.js',
   './js/cloud-sync-engine.js',
   './js/cloud-sync-account-ui.js',
+  './js/game-weak-words-pull.js',
   './js/review-steps-learn.js',
   './js/review-tests.js',
   './js/word-games.js',

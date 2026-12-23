@@ -195,6 +195,19 @@ Body: {data: {v, srsEpoch, srs, cfg, plan, day, gameScore, boss}}
 
 **HEAD không route** (405) — dùng `curl -D - -o /dev/null URL` thay vì `curl -I`.
 
+**API game PC (bắn cá)** — `server/game-event-routes.js`, cùng Bearer token. Game **chỉ đọc** lịch ôn, không ghi SM-2.
+```
+POST /api/game/events   Body {events: [{id: uuid, wordId, outcome: 1 đúng|2 sai|3 cá/boss thoát khi đang gõ, mode: 1 bắn theo nghĩa|2 gõ boss|3 nghe|4 chế độ gõ chữ,
+                        confusedWith?, responseMs?, playedAt: ms}]} (1–200/lô, playedAt trong 30 ngày qua … +1 ngày)
+                        200 {accepted, duplicate, skipped} · gửi lại cùng id → duplicate (UNIQUE user_id+client_event_id)
+                        · playedAt ngoài cửa sổ hoặc wordId không còn trong bộ → skipped (không 400, để hàng đợi offline không kẹt)
+                        · sai cấu trúc → 400 cả lô (game bỏ lô) · 30 lô/user/phút
+GET  /api/game/snapshot 200 {srs: {id: {ivl, due, state, reps, lapses}}, at} — không trả hist/sentences/cfg/plan · 20 lần/user/phút
+GET  /api/game/weak-words?days=14 (1–90)&after=<con trỏ> 200 {days, cursor, words: [{id, wrong, correct, lastWrongAt, lastWrongId,
+                        confusedWith[]}]} — chỉ từ có lần sai với game_events.id > after, giảm dần theo lastWrongId, ≤200 từ
+```
+Bảng `game_events` giữ 90 ngày (dọn nền ≤1 lần/ngày khi có lô mới). Web: `js/game-weak-words-pull.js` kéo weak-words sau mỗi lần sync thành công (giãn 5 phút) với con trỏ của tài khoản (`eng.gameweakcursor.v1` = `{username: id}`). Con trỏ là id do server cấp, không dùng `played_at` vì đồng hồ máy game có thể lệch. Tối đa `MISS_MAX` từ mới nhất → `gameMiss` + đầu `queue` (giống `flushMiss`).
+
 **Rate limit:** 120/min/IP (xem `TRUST_PROXY_HOPS` ở Bước 2). Chung limiter cho tất cả `/api/*`.
 
 ## Nhập vai hội thoại AI (/api/dialogue)

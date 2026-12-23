@@ -10,6 +10,7 @@ const PURE_MODULES = [
   'js/sync-merge.js',
   'js/deck-source.js',
   'js/cloud-sync-engine.js',   // không phải thuần hẳn nhưng không đụng DOM ở top-level → test bằng stub
+  'js/game-weak-words-pull.js',   // pickWeakIds thuần; phần IO chỉ chạy khi gọi
   'js/review-mode-picker.js',
   'js/stats-dashboard.js',
   'js/word-games.js',

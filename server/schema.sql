@@ -42,3 +42,14 @@ CREATE TABLE IF NOT EXISTS dialogues (
   gen_count int NOT NULL DEFAULT 1 CHECK (gen_count >= 1),
   updated_at timestamptz NOT NULL DEFAULT now(), PRIMARY KEY (user_id, day));
 CREATE INDEX IF NOT EXISTS dialogues_updated_at ON dialogues (updated_at);
+
+-- Kết quả chơi từ game PC (bắn cá). Chỉ ghi sự kiện, KHÔNG đụng SM-2 trong progress.
+-- outcome: 1=đúng, 2=sai, 3=cá/boss thoát khi đang gõ · mode: 1=bắn theo nghĩa, 2=gõ từ boss, 3=nghe, 4=chế độ gõ chữ — chỉ thêm số mới ở cuối.
+-- (user_id, client_event_id) UNIQUE → game gửi lại cùng lô sau mất mạng không nhân đôi dòng.
+CREATE TABLE IF NOT EXISTS game_events (
+  id bigserial PRIMARY KEY, user_id int NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  client_event_id uuid NOT NULL, word_id text NOT NULL,
+  outcome smallint NOT NULL CHECK (outcome BETWEEN 1 AND 3), mode smallint NOT NULL CHECK (mode BETWEEN 1 AND 4),
+  confused_with text, response_ms int CHECK (response_ms BETWEEN 0 AND 600000),
+  played_at timestamptz NOT NULL, UNIQUE (user_id, client_event_id));
+CREATE INDEX IF NOT EXISTS game_events_user_played ON game_events (user_id, played_at);

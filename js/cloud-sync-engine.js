@@ -141,6 +141,8 @@ async function syncNow(opts) {
       if (typeof rollDay === 'function') rollDay();   // dữ liệu về có thể là ngày cũ
       if (syncRun.initialMiss && typeof onInitialSyncApplied === 'function') { const miss = syncRun.initialMiss; syncRun.initialMiss = null; onInitialSyncApplied(miss); }
       if (typeof refreshAfterSync === 'function') refreshAfterSync();
+      // từ chơi sai ở game PC → đầu phiên ôn (chạy nền, tự giãn 5 phút giữa 2 lần kéo)
+      if (typeof pullGameWeakWords === 'function') pullGameWeakWords().catch(e => { if (typeof console !== 'undefined') console.error('game weak pull', e); });
     } catch (e) { if (typeof console !== 'undefined') console.error('sync hook', e); }
     if (syncRun.dirty) scheduleSync();
   } else if (res.kind === 'auth') {
